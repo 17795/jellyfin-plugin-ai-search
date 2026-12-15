@@ -1,0 +1,39 @@
+name: Personal Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: personal-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == '17795/jellyfin-plugin-ai-search' && github.ref == 'refs/heads/personal'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build and package plugin
+        run: python3 scripts/personal_release.py
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" dist/*.zip dist/manifest.json \
+            --target "$GITHUB_SHA" --latest \
+            --title "AI Search $VERSION (personal)" \
+            --notes "Built from $GITHUB_SHA on personal, based on upstream $UPSTREAM_VERSION."
+          echo "Jellyfin repository: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/manifest.json" >> "$GITHUB_STEP_SUMMARY"
