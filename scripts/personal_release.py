@@ -26,23 +26,20 @@ subprocess.run([
     f'-p:Version={version}', f'-p:AssemblyVersion={version}', f'-p:FileVersion={version}',
 ], check=True)
 
-cover = project / 'ai-search.png'
-meta.update(version=version, timestamp=timestamp, owner=repo.split('/')[0], imagePath=cover.name)
+meta.update(version=version, timestamp=timestamp, owner=repo.split('/')[0])
 package = dist / f'ai-search_{version}.zip'
 with ZipFile(package, 'w', ZIP_DEFLATED) as archive:
     dll = dist / 'build' / f'{project.name}.dll'
     archive.write(dll, dll.name)
-    archive.write(cover, cover.name)
     archive.writestr('meta.json', json.dumps(meta, indent=4))
 
 plugin = {key: meta[key] for key in ('guid', 'name', 'description', 'overview', 'owner', 'category')}
-release_url = f'https://github.com/{repo}/releases/download/{tag}'
-plugin['imageUrl'] = f'{release_url}/{cover.name}'
+plugin['imageUrl'] = f'https://raw.githubusercontent.com/{repo}/personal/assets/ai-search.png'
 plugin['versions'] = [{
     'version': version,
     'changelog': f'Personal build {sha} based on upstream {upstream}.',
     'targetAbi': meta['targetAbi'],
-    'sourceUrl': f'{release_url}/{package.name}',
+    'sourceUrl': f'https://github.com/{repo}/releases/download/{tag}/{package.name}',
     'checksum': hashlib.md5(package.read_bytes()).hexdigest(),
     'timestamp': timestamp,
 }]
