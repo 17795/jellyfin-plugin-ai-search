@@ -79,7 +79,7 @@ public class AiMatchesController : ControllerBase
     /// </summary>
     /// <param name="term">The search term.</param>
     /// <param name="parentId">Optional library or folder to search within.</param>
-    /// <param name="locale">"fr" or "en", for the reasons.</param>
+    /// <param name="locale">"fr", "en" or "zh", for the reasons.</param>
     /// <param name="cancellationToken">Cancelled when the client moves on to another term.</param>
     /// <returns>The row's items.</returns>
     [HttpGet("Matches")]
@@ -101,7 +101,7 @@ public class AiMatchesController : ControllerBase
             return Unauthorized();
         }
 
-        var french = config.ResolveLocale(locale) == "fr";
+        var language = config.ResolveLocale(locale);
         var take = Math.Clamp(config.SemanticSearchMaxResults, 1, 100);
         var stopwatch = Stopwatch.StartNew();
 
@@ -132,7 +132,7 @@ public class AiMatchesController : ControllerBase
             {
                 var item = m.Item;
                 var people = _libraryManager.GetPeople(item).Select(p => p.Name).Where(n => !string.IsNullOrWhiteSpace(n)).Take(12).ToList();
-                var explanation = MatchExplainer.Explain(item, term, people, french);
+                var explanation = MatchExplainer.Explain(item, term, people, language);
                 var episode = item as Episode;
                 return new
                 {

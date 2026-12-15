@@ -39,15 +39,17 @@ public static class MatchExplainer
     /// <param name="item">The matched item.</param>
     /// <param name="term">The search term.</param>
     /// <param name="people">Names of the item's cast and crew.</param>
-    /// <param name="french">Whether to phrase it in French.</param>
+    /// <param name="language">Language for the explanation.</param>
     /// <returns>The explanation.</returns>
-    public static MatchExplanation Explain(BaseItem item, string term, IReadOnlyList<string> people, bool french)
+    public static MatchExplanation Explain(BaseItem item, string term, IReadOnlyList<string> people, string language)
     {
+        var french = language == "fr";
+        var chinese = language == "zh";
         var tokens = Tokens(term);
         var evidence = new List<string>();
         var used = new HashSet<string>(StringComparer.Ordinal);
 
-        void Field(IEnumerable<string>? values, string labelEn, string labelFr)
+        void Field(IEnumerable<string>? values, string labelEn, string labelFr, string labelZh)
         {
             if (values is null || evidence.Count >= 2)
             {
@@ -65,7 +67,7 @@ public static class MatchExplainer
                 if (tokens.Any(t => words.Any(w => SameWord(t, w))))
                 {
                     used.Add(value);
-                    evidence.Add((french ? labelFr : labelEn) + " " + value);
+                    evidence.Add(chinese ? labelZh + "：" + value : (french ? labelFr : labelEn) + " " + value);
                     return;
                 }
             }
@@ -76,16 +78,17 @@ public static class MatchExplainer
         var (titleWord, _) = FirstHit(item.Name ?? string.Empty, tokens);
         if (titleWord is not null)
         {
-            evidence.Add(french ? "« " + titleWord + " » dans le titre" : "“" + titleWord + "” in the title");
+            evidence.Add(chinese ? $"片名包含“{titleWord}”" :
+                french ? "« " + titleWord + " » dans le titre" : "“" + titleWord + "” in the title");
         }
 
-        Field(item.Genres, "genre", "genre");
-        Field(item.Tags, "tag", "tag");
-        Field(people, "with", "avec");
-        Field(item.Studios, "studio", "studio");
+        Field(item.Genres, "genre", "genre", "类型");
+        Field(item.Tags, "tag", "tag", "标签");
+        Field(people, "with", "avec", "演职人员");
+        Field(item.Studios, "studio", "studio", "制作公司");
         if (item is Episode episode)
         {
-            Field(new[] { episode.SeriesName ?? string.Empty }, "series", "série");
+            Field(new[] { episode.SeriesName ?? string.Empty }, "series", "série", "剧集");
         }
 
         string? snippet = null;
@@ -99,7 +102,8 @@ public static class MatchExplainer
                 && string.Equals(TitleMatcher.Clean(TitleMatcher.RemoveDiacritics(hitWord)), TitleMatcher.Clean(TitleMatcher.RemoveDiacritics(titleWord)), StringComparison.Ordinal);
             if (hitWord is not null && !sameAsTitle && evidence.Count < 2)
             {
-                evidence.Insert(0, french ? "« " + hitWord + " » dans le résumé" : "“" + hitWord + "” in the synopsis");
+                evidence.Insert(0, chinese ? $"简介包含“{hitWord}”" :
+                    french ? "« " + hitWord + " » dans le résumé" : "“" + hitWord + "” in the synopsis");
             }
 
             snippet = Excerpt(overview, position);
@@ -107,6 +111,7 @@ public static class MatchExplainer
 
         var why = evidence.Count > 0
             ? string.Join(" · ", evidence)
+            : chinese ? "与搜索内容相关"
             : french ? "Proche par le sens de votre recherche" : "Close in meaning to your search";
         return new MatchExplanation(why, snippet);
     }

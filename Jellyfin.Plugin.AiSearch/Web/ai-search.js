@@ -13,13 +13,14 @@
     // it on <html lang>), then the browser's.
     var forcedLanguage = null;
 
-    function isFrench() {
-        if (forcedLanguage === 'fr') { return true; }
-        if (forcedLanguage === 'en') { return false; }
-        var lang = (document.documentElement.getAttribute('lang')
+    function displayLanguage() {
+        return forcedLanguage || document.documentElement.getAttribute('lang')
             || (navigator && (navigator.language || navigator.userLanguage))
-            || 'en');
-        return /^fr/i.test(lang);
+            || 'en';
+    }
+
+    function isFrench() {
+        return /^fr/i.test(displayLanguage());
     }
 
     var STRINGS = {
@@ -422,6 +423,7 @@
 
     // The AI Search row under Jellyfin's own search results.
     // Own class name: the popup's history list already uses .ais-row.
+    '#searchPage .noItemsMessage.ais-hidden{display:none}' +
     '.ais-airow{display:block;width:100%;clear:both;margin:4px 0 18px}' +
     '.ais-airow .sectionTitle{margin-top:.6em}' +
     '.ais-rowtitle{display:flex;align-items:center;gap:8px;flex-wrap:wrap}' +
@@ -1142,11 +1144,29 @@
             }
         }
 
+        var chineseRow = {
+            rowTitle: 'AI 搜索',
+            rowSub: function (q) { return '与“' + q + '”相关的结果'; },
+            rowLoading: '正在查找语义相关的影片',
+            typeMovie: '电影',
+            typeSeries: '电视剧',
+            typeEpisode: '单集'
+        };
+
+        function rowLocale() {
+            return /^zh(?:[-_]|$)/i.test(displayLanguage()) ? 'zh' : locale();
+        }
+
+        function rowStrings() {
+            return rowLocale() === 'zh' ? chineseRow : t();
+        }
+
         function load(term) {
+            timer = null;
             var a = api();
             if (!a || cache[term]) { schedule(); return; }
             var entry = cache[term] = { status: 'pending', items: [] };
-            var url = 'AiSearch/Matches?term=' + encodeURIComponent(term) + '&locale=' + locale();
+            var url = 'AiSearch/Matches?term=' + encodeURIComponent(term) + '&locale=' + rowLocale();
             var parentId = hashParam('parentId');
             if (parentId) { url += '&parentId=' + encodeURIComponent(parentId); }
             schedule();
@@ -1171,7 +1191,7 @@
         }
 
         function typeLabel(type) {
-            var s = t();
+            var s = rowStrings();
             return type === 'Episode' ? s.typeEpisode : type === 'Series' ? s.typeSeries : s.typeMovie;
         }
 
@@ -1205,6 +1225,8 @@
         }
 
         function removeRow() {
+            var message = document.querySelector('#searchPage .noItemsMessage.ais-hidden');
+            if (message) { message.classList.remove('ais-hidden'); }
             var row = document.getElementById('ais-airow');
             if (row && row.parentNode) { row.parentNode.removeChild(row); }
         }
@@ -1249,11 +1271,14 @@
             // Anchor under Jellyfin's own outcome (its result rows or its "no
             // results" message). While Jellyfin reloads, keep an existing row
             // where it is rather than pulling it out of the page.
-            var results = page.querySelector('.searchResults') || page.querySelector('.noItemsMessage');
+            var message = page.querySelector('.noItemsMessage');
+            // Hide the empty state during the debounce too, before the row exists.
+            if (message) { message.classList.toggle('ais-hidden', !!entry || (term === lastTerm && !!timer)); }
+            var results = page.querySelector('.searchResults') || message;
             if (!row && (!results || !entry)) { return; }
             if (!row) { row = createRow(); }
 
-            var s = t();
+            var s = rowStrings();
             var ready = entry && entry.status === 'done';
             var structure = term + '|' + (ready ? entry.items.map(function (it) { return it.id; }).join(',') : 'loading');
             if (row.getAttribute('data-structure') !== structure) {
@@ -1296,6 +1321,7 @@
             if (term === lastTerm) { schedule(); return; }
             lastTerm = term;
             clearTimeout(timer);
+            timer = null;
             schedule();
             if (term && term.length >= 2) {
                 timer = setTimeout(function () { if (currentTerm() === term) { load(term); } }, 400);
