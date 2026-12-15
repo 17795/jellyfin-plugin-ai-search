@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Data.Enums;
@@ -120,7 +121,30 @@ public sealed class SemanticSearchProvider : IInternalSearchProvider
             return false;
         }
 
-        var wordCount = term.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+        var wordCount = 0;
+        var inWord = false;
+        foreach (var rune in term.EnumerateRunes())
+        {
+            // Count each Han character separately, including those outside the BMP.
+            if (rune.Value is 0x3007 or >= 0x3400 and <= 0x4DBF or >= 0x4E00 and <= 0x9FFF
+                or >= 0xF900 and <= 0xFAFF or >= 0x20000 and <= 0x2A6DF
+                or >= 0x2A700 and <= 0x2EE5F or >= 0x2F800 and <= 0x2FA1F
+                or >= 0x30000 and <= 0x3347F)
+            {
+                wordCount++;
+                inWord = false;
+            }
+            else if (Rune.IsWhiteSpace(rune))
+            {
+                inWord = false;
+            }
+            else if (!inWord)
+            {
+                wordCount++;
+                inWord = true;
+            }
+        }
+
         return wordCount < Math.Max(1, config.SemanticSearchMinWords);
     }
 

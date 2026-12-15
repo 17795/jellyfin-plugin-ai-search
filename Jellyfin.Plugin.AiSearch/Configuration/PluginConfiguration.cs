@@ -39,13 +39,18 @@ public class PluginConfiguration : BasePluginConfiguration
     /// when set, otherwise what the client asked for.
     /// </summary>
     /// <param name="requested">The client's locale ("fr", "en", or anything).</param>
-    /// <returns><c>"fr"</c> or <c>"en"</c>.</returns>
+    /// <returns>The requested language if supported, otherwise English.</returns>
     public string ResolveLocale(string? requested)
     {
         var forced = UiLanguage?.Trim().ToLowerInvariant();
         if (forced is "fr" or "en")
         {
             return forced;
+        }
+
+        if (requested?.StartsWith("zh", System.StringComparison.OrdinalIgnoreCase) == true)
+        {
+            return "zh";
         }
 
         return requested is not null && requested.StartsWith("fr", System.StringComparison.OrdinalIgnoreCase) ? "fr" : "en";
